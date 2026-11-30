@@ -16,6 +16,10 @@ image_width: 0
 # A missing engine fails load; set false to use PyTorch.
 use_trt_engine: true
 
+# Compile from ONNX on the Serve GPU during startup when the bundled plan
+# targets a different platform. Requires writable temporary storage.
+build_trt_on_startup: false
+
 # Reuse flow predictions according to the action head's similarity check.
 dynamic_cache_schedule: true
 

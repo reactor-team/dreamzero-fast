@@ -32,10 +32,11 @@ KV_MAX = (40, 2, 1, 8800, 40, 128)
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--weights", default="/weights")
+    cli.add_argument("--output", help="Write the engine here instead of in the checkpoint")
     args = cli.parse_args()
     wan_dir = os.path.join(args.weights, "checkpoint", "tensorrt", "wan")
     onnx_path = os.path.join(wan_dir, "CausalWanModel.onnx")
-    engine_path = os.path.join(wan_dir, "WanModel_nvfp4.trt")
+    engine_path = args.output or os.path.join(wan_dir, "WanModel_nvfp4.trt")
     assert os.path.exists(onnx_path), f"missing ONNX at {onnx_path}"
     print(f"tensorrt {trt.__version__}", flush=True)
 

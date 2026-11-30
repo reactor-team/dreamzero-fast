@@ -79,6 +79,7 @@ class DreamZeroModel:
         config_path: str | Path | None = None,
         *,
         copy_inputs: bool = True,
+        engine_path: str | None = None,
     ) -> None:
         # Runtime inputs already own their buffers. Direct callers may reuse
         # their arrays, so copying remains the standalone default.
@@ -93,8 +94,12 @@ class DreamZeroModel:
             bool(config.get("dynamic_cache_schedule", False))
         ).lower()
         os.environ.pop("LOAD_TRT_ENGINE", None)
-        engine = weights / "checkpoint/tensorrt/wan/WanModel_nvfp4.trt"
         if config.get("use_trt_engine", False):
+            engine = (
+                Path(engine_path)
+                if engine_path is not None
+                else weights / "checkpoint/tensorrt/wan/WanModel_nvfp4.trt"
+            )
             if not engine.is_file():
                 raise FileNotFoundError(
                     f"TensorRT was requested but the engine is missing: {engine}"

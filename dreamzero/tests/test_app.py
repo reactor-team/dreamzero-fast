@@ -142,3 +142,42 @@ def test_reset_command_describes_retained_state():
     command = getattr(DreamZero.reset, EVENT_ATTR)
     assert command.name == "reset"
     assert "prompt and robot state are kept" in command.description
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_build_engine_on_hosted_gpu_before_loading_workers(
+    tmp_path, monkeypatch, count
+):
+    from pathlib import Path
+
+    import dreamzero
+
+    weights = tmp_path / "weights"
+    monkeypatch.setattr(dreamzero, "get_weights_path", lambda: weights)
+    config = tmp_path / "config.yml"
+    config.write_text(
+        f"num_gpus: {count}\nuse_trt_engine: true\nbuild_trt_on_startup: true"
+    )
+    built = []
+
+    def build(args, check):
+        assert check and args[2:5] == ["--weights", str(weights), "--output"]
+        engine = Path(args[5])
+        assert not engine.is_relative_to(weights)
+        engine.write_bytes(b"plan")
+        built.append(str(engine))
+
+    monkeypatch.setattr(dreamzero.subprocess, "run", build)
+    runner = Mock()
+    model = Mock()
+    monkeypatch.setattr(dreamzero, "DistributedRunner", runner)
+    monkeypatch.setattr(dreamzero, "DreamZeroModel", model)
+    app = DreamZero()
+    app.load(config)
+    kwargs = (
+        model.return_value.load.call_args.kwargs
+        if count == 1
+        else runner.call_args.kwargs["load_kwargs"]
+    )
+    assert built == [kwargs["engine_path"]]
+    assert Path(built[0]).read_bytes() == b"plan"
