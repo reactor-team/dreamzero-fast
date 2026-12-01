@@ -20,6 +20,9 @@ use_trt_engine: true
 # targets a different platform. Requires writable temporary storage.
 build_trt_on_startup: false
 
+# Load a complete BF16 checkpoint shard by shard onto each assigned GPU.
+low_host_memory_load: false
+
 # Reuse flow predictions according to the action head's similarity check.
 dynamic_cache_schedule: true
 

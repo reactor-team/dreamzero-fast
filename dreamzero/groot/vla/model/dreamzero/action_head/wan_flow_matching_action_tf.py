@@ -84,6 +84,7 @@ class WANPolicyHeadConfig(PretrainedConfig):
     init_lora_weights: str = field(default="kaiming", metadata={"help": "LoRA initialization method."})
     train_architecture: str= field(default="lora", metadata={"help": "Train architecture."})
     skip_component_loading: bool = field(default=False, metadata={"help": "Skip loading individual component weights (used when loading from full pretrained model)."})
+    load_full_checkpoint_only: bool = False
 
     use_gradient_checkpointing: bool = field(default=True, metadata={"help": "Whether to use gradient checkpointing."})
     qformer_cfg: dict = field(default=None, metadata={"help": "Qformer configuration."})
@@ -247,29 +248,10 @@ class WANPolicyHead(ActionHead):
         self.action_horizon = config.action_horizon
         self.num_inference_timesteps = config.num_inference_timesteps
         
-        text_enc_path = ensure_file(
-            self.text_encoder.text_encoder_pretrained_path,
-            "models_t5_umt5-xxl-enc-bf16.pth",
-        )
-        self.text_encoder.load_state_dict(torch.load(text_enc_path, map_location='cpu'))
+        if not config.load_full_checkpoint_only:
+            self._load_pretrained_encoders()
 
-        img_enc_path = ensure_file(
-            self.image_encoder.image_encoder_pretrained_path,
-            "models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth",
-        )
-        self.image_encoder.model.load_state_dict(torch.load(img_enc_path, map_location='cpu'), strict=False)
-
-        # Wan2.2 (WanVideoVAE38, z_dim=48) uses Wan2.2_VAE.pth; Wan2.1 uses Wan2.1_VAE.pth
-        vae_hf_filename = "Wan2.2_VAE.pth" if getattr(self.vae, "z_dim", 16) == 48 else "Wan2.1_VAE.pth"
-        vae_repo_id = WAN22_HF_REPO_ID if getattr(self.vae, "z_dim", 16) == 48 else WAN_HF_REPO_ID
-        vae_path = ensure_file(
-            self.vae.vae_pretrained_path,
-            vae_hf_filename,
-            repo_id=vae_repo_id,
-        )
-        self.vae.model.load_state_dict(torch.load(vae_path, map_location='cpu'))
-
-        if not config.skip_component_loading:
+        if not (config.skip_component_loading or config.load_full_checkpoint_only):
             dit_dir = self.model.diffusion_model_pretrained_path
             # Wan2.2 (in_dim=48) uses Wan2.2-TI2V-5B repo; Wan2.1 uses Wan2.1-I2V-14B-480P
             dit_repo_id = WAN22_HF_REPO_ID if getattr(self.model, "in_dim", 16) == 48 else WAN_HF_REPO_ID
@@ -329,6 +311,29 @@ class WANPolicyHead(ActionHead):
         self.defer_lora_injection = config.defer_lora_injection
         print("defer_lora_injection@@", self.defer_lora_injection)
         self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
+
+    def _load_pretrained_encoders(self):
+        text_enc_path = ensure_file(
+            self.text_encoder.text_encoder_pretrained_path,
+            "models_t5_umt5-xxl-enc-bf16.pth",
+        )
+        self.text_encoder.load_state_dict(torch.load(text_enc_path, map_location='cpu'))
+
+        img_enc_path = ensure_file(
+            self.image_encoder.image_encoder_pretrained_path,
+            "models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth",
+        )
+        self.image_encoder.model.load_state_dict(torch.load(img_enc_path, map_location='cpu'), strict=False)
+
+        # Wan2.2 (WanVideoVAE38, z_dim=48) uses Wan2.2_VAE.pth; Wan2.1 uses Wan2.1_VAE.pth
+        vae_hf_filename = "Wan2.2_VAE.pth" if getattr(self.vae, "z_dim", 16) == 48 else "Wan2.1_VAE.pth"
+        vae_repo_id = WAN22_HF_REPO_ID if getattr(self.vae, "z_dim", 16) == 48 else WAN_HF_REPO_ID
+        vae_path = ensure_file(
+            self.vae.vae_pretrained_path,
+            vae_hf_filename,
+            repo_id=vae_repo_id,
+        )
+        self.vae.model.load_state_dict(torch.load(vae_path, map_location='cpu'))
 
     def set_trainable_parameters(self, tune_projector: bool, tune_diffusion_model: bool):
         self.tune_projector = tune_projector

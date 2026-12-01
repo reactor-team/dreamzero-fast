@@ -499,8 +499,12 @@ class VLA(PreTrainedModel):
     def from_pretrained(
         cls, 
         pretrained_model_name_or_path: str,
-        config: VLAConfig = None
+        config: VLAConfig = None,
+        *,
+        load_device: str | torch.device | None = None,
     ):
+        if load_device is not None:
+            return cls._from_full_bf16_checkpoint(pretrained_model_name_or_path, load_device)
         del config
 
         from safetensors.torch import load_file
@@ -572,6 +576,26 @@ class VLA(PreTrainedModel):
         print("Successfully loaded pretrained weights")
 
         print(f"{cls}\n")
+        return model
+
+    @classmethod
+    def _from_full_bf16_checkpoint(cls, model_path, device):
+        import json
+        from pathlib import Path
+
+        from groot.vla.model.dreamzero.checkpoint_loading import load_full_bf16_checkpoint
+        from groot.vla.model.dreamzero.modules.utils import init_weights_on_device
+
+        root = Path(model_path)
+        config = VLAConfig(**json.loads((root / "config.json").read_text()))
+        head_config = config.action_head_cfg["config"]
+        if head_config.get("train_architecture") != "full":
+            raise ValueError("Low-memory loading requires a full, non-LoRA checkpoint.")
+        head_config["load_full_checkpoint_only"] = True
+        # Preserve constructor-owned CPU buffers, including the scheduler and RoPE.
+        with init_weights_on_device(include_buffers=False):
+            model = cls(config)
+        load_full_bf16_checkpoint(model, root, device)
         return model
 
     def post_initialize(self):

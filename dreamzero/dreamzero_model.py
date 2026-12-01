@@ -137,6 +137,7 @@ class DreamZeroModel:
             tokenizer_path_override=self._local_umt5_tokenizer_dir(weights),
             device=self.device,
             device_mesh=mesh,
+            low_host_memory_load=config.get("low_host_memory_load", False),
         )
         self._action_head = self._policy.trained_model.action_head
         if (self._action_head.ip_rank, self._action_head.ip_size) != (
