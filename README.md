@@ -79,7 +79,7 @@ Face cache with the Wan2.1 components and the umt5-xxl tokenizer it loads. Allow
 cd dreamzero
 hf download GEAR-Dreams/DreamZero-DROID --local-dir weights/checkpoint
 HF_HOME=weights/hf hf download Wan-AI/Wan2.1-I2V-14B-480P
-HF_HOME=weights/hf hf download google/umt5-xxl --include "*.json" "spiece.model"
+HF_HOME=weights/hf hf download google/umt5-xxl --include "*.json" --include "spiece.model"
 ```
 
 **2. Build the image.** `reactor build` renders it from the `build:` block of `reactor.yaml` and tags it
