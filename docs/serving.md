@@ -16,6 +16,15 @@ The model sets `HF_HOME` to this cache and loads offline. Download the checkpoin
 python scripts/build_trt_engine_local.py --weights /path/to/weights
 ```
 
+## Reduce host memory during startup
+
+Set `low_host_memory_load: true` in `config.yml` for the full BF16 DreamZero-DROID checkpoint.
+Each worker validates the checkpoint against the model and loads one shard at a time onto its
+assigned CUDA device. This skips the individual Wan component checkpoint loads. Keep the
+DreamZero checkpoint and UMT5 tokenizer. TensorRT still needs the engine or its ONNX graph and
+external data, depending on `build_trt_on_startup`. LoRA and partial checkpoints use the default
+loader.
+
 ## Inputs and episode state
 
 Stream `exterior_1`, `exterior_2` and `wrist` as RGB camera tracks. Set `prompt`, `joint_position` (seven radians) and `gripper_position` (0 open, 1 closed) with `set_prompt`, `set_joint_position` and `set_gripper_position`, or in a stepped request's `state`.

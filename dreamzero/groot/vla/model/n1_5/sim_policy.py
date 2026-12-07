@@ -235,6 +235,7 @@ class GrootSimPolicy(BaseGrootSimPolicy):
         skip_img_transform: bool = False,
         lazy_load: bool = False,
         device_mesh: DeviceMesh | None = None,
+        low_host_memory_load: bool = False,
     ):
         """
         Initialize the GrootSimPolicy.
@@ -274,6 +275,14 @@ class GrootSimPolicy(BaseGrootSimPolicy):
             model_target = train_cfg.model._target_
             
         self.model_target = model_target
+
+        if low_host_memory_load and (
+            model_config_overrides
+            or lazy_load
+            or train_cfg.get("save_lora_only", False)
+            or not train_cfg.get("eval_bf16", False)
+        ):
+            raise ValueError("Low-memory loading requires an unmodified full BF16 checkpoint.")
         
         if model_config_overrides is not None and len(model_config_overrides) != 0:
             print(f"Applying model config overrides: {model_config_overrides}")
@@ -317,7 +326,10 @@ class GrootSimPolicy(BaseGrootSimPolicy):
                 print(f"Loading model from pretrained directly")
                 cls = getattr(importlib.import_module(cls_module), cls_name)
                 from_pretrained = getattr(cls, "from_pretrained")
-                model = from_pretrained(model_path)
+                if low_host_memory_load:
+                    model = from_pretrained(model_path, load_device=device)
+                else:
+                    model = from_pretrained(model_path)
 
         model.eval()
         model.requires_grad_(False)

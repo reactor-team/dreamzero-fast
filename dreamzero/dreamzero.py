@@ -2,6 +2,9 @@
 """Serve DreamZero camera observations and return robot action chunks."""
 
 import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -49,6 +52,26 @@ class DreamZero(ReactorApp):
             "config_path": config_path,
             "copy_inputs": False,
         }
+        if config.get("use_trt_engine") and config.get("build_trt_on_startup"):
+            # The hosted weight mount is read-only. Build once before starting the
+            # workers so both ranks read the same plan and the builder releases VRAM.
+            self._engine_dir = tempfile.TemporaryDirectory(prefix="dreamzero-trt-")
+            engine = Path(self._engine_dir.name) / "WanModel_nvfp4.trt"
+            script = (
+                Path(__file__).resolve().parent / "scripts/build_trt_engine_local.py"
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--weights",
+                    kwargs["weights_path"],
+                    "--output",
+                    str(engine),
+                ],
+                check=True,
+            )
+            kwargs["engine_path"] = str(engine)
         if count == 1:
             self.model = DreamZeroModel()
             self.model.load(**kwargs)
